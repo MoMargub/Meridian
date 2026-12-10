@@ -29,7 +29,7 @@ the root `README.md`.
 
 ```bash
 pnpm install
-cp .env.example .env.local   # adjust API_BASE_URL if the backend isn't on :8000
+cp .env.example .env   # adjust API_BASE_URL if the backend isn't on :8000
 pnpm dev
 ```
 
@@ -129,5 +129,10 @@ src/
                        # (Server Component fetch), auth.ts (typed endpoints)
     validation/       # Zod schemas shared by forms + types
   store/              # Zustand auth store
-  types/              # Shared domain types (AuthUser, UserRole)
+  types/              # type.ts — shared domain types (AuthUser, UserRole, LoginPayload, RegisterPayload)
 ```
+
+Component-level prop types (e.g. `ButtonProps`, `InputProps`) stay colocated with
+their component instead of moving here — they're implementation details of one
+file, not a shared contract, so splitting them out would just add an import for
+no benefit. `src/types/type.ts` is for types more than one file needs to agree on.

@@ -1,13 +1,8 @@
 "use client";
 
-import { forwardRef, useId, useState, type InputHTMLAttributes } from "react";
+import { forwardRef, useId, useState } from "react";
 import { cn } from "@/lib/cn";
-
-interface PasswordInputProps extends InputHTMLAttributes<HTMLInputElement> {
-  label: string;
-  error?: string;
-  hint?: string;
-}
+import type { PasswordInputProps } from "@/types/type";
 
 export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
   function PasswordInput({ label, error, hint, id, className, ...props }, ref) {

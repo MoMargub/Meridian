@@ -3,7 +3,7 @@ import { getCurrentUserServer } from "@/lib/api/server";
 import { formatDate } from "@/lib/format";
 import { Card, CardContent } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
-import type { AuthUser } from "@/types/auth";
+import type { AuthUser } from "@/types/type";
 
 export const metadata: Metadata = {
   title: "Profile · Meridian",
@@ -33,14 +33,14 @@ export default async function ProfilePage() {
 
   return (
     <div className="flex flex-col gap-8">
-      <div className="flex flex-col gap-1.5">
+      <div className="animate-in flex flex-col gap-1.5">
         <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Your profile</h1>
         <p className="text-sm text-slate-500">Account details tied to your session.</p>
       </div>
 
-      <Card>
+      <Card className="animate-in">
         <div className="flex items-center gap-4 p-6 pb-0">
-          <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-lg font-semibold text-white">
+          <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-indigo-500 via-violet-500 to-fuchsia-500 text-lg font-semibold text-white shadow-md shadow-indigo-500/30">
             {initials(user.name) || "?"}
           </span>
           <div className="flex flex-col gap-0.5">

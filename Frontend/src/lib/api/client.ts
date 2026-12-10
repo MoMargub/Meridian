@@ -1,3 +1,5 @@
+import type { RequestOptions } from "@/types/type";
+
 const REFRESH_PATH = "/api/auth/refresh";
 
 export class ApiError extends Error {
@@ -10,11 +12,6 @@ export class ApiError extends Error {
     this.status = status;
     this.details = details;
   }
-}
-
-interface RequestOptions {
-  method?: string;
-  body?: object;
 }
 
 async function rawFetch(path: string, options: RequestOptions = {}) {

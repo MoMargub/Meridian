@@ -1,7 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { cookies } from "next/headers";
-import type { AuthUser } from "@/types/auth";
+import type { AuthUser } from "@/types/type";
 
 // Server Components run outside the browser, so requests to the backend
 // bypass the next.config.ts rewrite (that only proxies browser requests)

@@ -72,7 +72,7 @@ export function UserMenu() {
         aria-haspopup="menu"
         className="flex items-center gap-2.5 rounded-full py-1 pl-1 pr-2.5 transition-colors hover:bg-slate-100"
       >
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-sm font-semibold text-white">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-indigo-500 via-violet-500 to-fuchsia-500 text-sm font-semibold text-white shadow-sm shadow-indigo-500/30">
           {initials(user.name) || "?"}
         </span>
         <span className="hidden text-left sm:block">

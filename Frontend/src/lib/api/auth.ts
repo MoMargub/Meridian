@@ -1,16 +1,5 @@
 import { apiFetch } from "@/lib/api/client";
-import type { AuthUser } from "@/types/auth";
-
-export interface LoginPayload {
-  email: string;
-  password: string;
-}
-
-export interface RegisterPayload {
-  name: string;
-  email: string;
-  password: string;
-}
+import type { AuthUser, LoginPayload, RegisterPayload } from "@/types/type";
 
 export function login(payload: LoginPayload) {
   return apiFetch<AuthUser>("/api/auth/login", { method: "POST", body: payload });

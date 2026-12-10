@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# env files (can opt-in for committing if needed)
+.env*
+!.env.example
+
+# local sqlite scratch files from manual testing
+*.db
+
+.vscode/
+.idea/

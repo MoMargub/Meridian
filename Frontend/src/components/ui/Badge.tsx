@@ -1,11 +1,5 @@
-import type { HTMLAttributes } from "react";
 import { cn } from "@/lib/cn";
-
-type BadgeVariant = "neutral" | "accent" | "success";
-
-interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
-  variant?: BadgeVariant;
-}
+import type { BadgeProps, BadgeVariant } from "@/types/type";
 
 const variantClasses: Record<BadgeVariant, string> = {
   neutral: "bg-slate-100 text-slate-700",

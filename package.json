@@ -1,0 +1,10 @@
+{
+  "name": "fullstack-auth-system",
+  "private": true,
+  "scripts": {
+    "start": "docker compose up --build -d",
+    "stop": "docker compose down",
+    "stop:backend": "docker compose stop backend",
+    "stop:frontend": "docker compose stop frontend"
+  }
+}

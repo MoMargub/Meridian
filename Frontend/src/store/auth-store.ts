@@ -1,14 +1,5 @@
 import { create } from "zustand";
-import type { AuthUser } from "@/types/auth";
-
-type AuthStatus = "idle" | "authenticated" | "unauthenticated";
-
-interface AuthState {
-  user: AuthUser | null;
-  status: AuthStatus;
-  setUser: (user: AuthUser) => void;
-  clear: () => void;
-}
+import type { AuthState } from "@/types/type";
 
 export const useAuthStore = create<AuthState>((set) => ({
   user: null,

@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { useAuthStore } from "@/store/auth-store";
-import type { AuthUser } from "@/types/auth";
+import type { AuthUser } from "@/types/type";
 
 /**
  * Seeds the Zustand auth store from the user a Server Component already

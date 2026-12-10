@@ -1,11 +1,5 @@
-import type { HTMLAttributes } from "react";
 import { cn } from "@/lib/cn";
-
-type AlertVariant = "error" | "success" | "info";
-
-interface AlertProps extends HTMLAttributes<HTMLDivElement> {
-  variant?: AlertVariant;
-}
+import type { AlertProps, AlertVariant } from "@/types/type";
 
 const variantClasses: Record<AlertVariant, string> = {
   error: "border-red-200 bg-red-50 text-red-700",
@@ -41,7 +35,7 @@ export function Alert({ variant = "error", className, children, ...props }: Aler
     <div
       role={variant === "error" ? "alert" : "status"}
       className={cn(
-        "flex items-start gap-2.5 rounded-lg border px-3.5 py-3 text-sm",
+        "animate-in flex items-start gap-2.5 rounded-lg border px-3.5 py-3 text-sm",
         variantClasses[variant],
         className
       )}

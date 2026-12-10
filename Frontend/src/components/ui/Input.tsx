@@ -1,11 +1,6 @@
-import { forwardRef, useId, type InputHTMLAttributes } from "react";
+import { forwardRef, useId } from "react";
 import { cn } from "@/lib/cn";
-
-interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
-  label: string;
-  error?: string;
-  hint?: string;
-}
+import type { InputProps } from "@/types/type";
 
 export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
   { label, error, hint, id, className, ...props },

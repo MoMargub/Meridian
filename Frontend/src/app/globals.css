@@ -22,3 +22,43 @@ body {
   background: #c7d2fe;
   color: #1e1b4b;
 }
+
+/* ---- Shared motion system -------------------------------------------- */
+/* One set of entrance animations, reused everywhere instead of each page
+   rolling its own. `.animate-in` plays once on mount; stagger children with
+   the `--delay` custom property instead of duplicating keyframes. */
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes blob-float {
+  0%,
+  100% {
+    transform: translate(0, 0) scale(1);
+  }
+  33% {
+    transform: translate(3%, -4%) scale(1.08);
+  }
+  66% {
+    transform: translate(-3%, 3%) scale(0.95);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .animate-in {
+    animation: fade-up 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation-delay: var(--delay, 0ms);
+  }
+
+  .animate-blob {
+    animation: blob-float 14s ease-in-out infinite;
+  }
+}

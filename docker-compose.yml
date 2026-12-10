@@ -1,0 +1,67 @@
+# Single entry point for the whole app: one command brings up Postgres, the
+# FastAPI backend and the Next.js frontend together; one command tears all
+# three down.
+#
+#   docker compose up --build     # start everything (add -d to detach)
+#   docker compose down           # stop everything
+#   docker compose down -v        # stop everything AND wipe the database
+#
+# Then open http://localhost:3000.
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: auth_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - meridian_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: ./Backend
+    restart: unless-stopped
+    # Optional: copy Backend/.env.example to Backend/.env to override
+    # JWT_SECRET_KEY etc. Works fine without one too — Settings() has safe
+    # local-dev defaults for everything except DATABASE_URL, which is always
+    # overridden below to point at the `db` service.
+    env_file:
+      - path: ./Backend/.env
+        required: false
+    environment:
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@db:5432/auth_db
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./Frontend
+      # Next.js freezes next.config.ts's rewrite destination into the build
+      # output at build time, so this needs to be a build arg, not just a
+      # runtime environment variable (below) — see Frontend/Dockerfile.
+      args:
+        API_BASE_URL: http://backend:8000
+    restart: unless-stopped
+    environment:
+      # Server-side only: the browser never talks to this URL directly. The
+      # Next.js server (this container) proxies browser calls to it via
+      # next.config.ts rewrites, and Server Components call it directly.
+      API_BASE_URL: http://backend:8000
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+
+volumes:
+  meridian_pg_data:
