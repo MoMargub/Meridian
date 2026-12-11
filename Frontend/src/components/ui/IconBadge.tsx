@@ -8,13 +8,12 @@ const toneClasses: Record<IconBadgeTone, string> = {
   amber: "from-amber-500 to-orange-500 shadow-amber-500/30",
 };
 
-/** A small gradient icon chip — the one place that color language lives, so
- * every stat card / highlight list reuses it instead of inlining gradients. */
+// the one place gradient color choices live, so cards reuse it instead of inlining their own
 export function IconBadge({ tone = "indigo", className, ...props }: IconBadgeProps) {
   return (
     <span
       className={cn(
-        "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br text-white shadow-md",
+        "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-linear-to-br text-white shadow-md",
         toneClasses[tone],
         className
       )}

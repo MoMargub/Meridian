@@ -7,8 +7,8 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { registerSchema } from "@/lib/validation/auth";
 import type { RegisterFormValues } from "@/types/type";
-import { register as registerUser } from "@/lib/api/auth";
-import { ApiError } from "@/lib/api/client";
+import { api } from "@/lib/api/api";
+import { ApiError } from "@/lib/api/interceptor";
 import { Input } from "@/components/ui/Input";
 import { PasswordInput } from "@/components/ui/PasswordInput";
 import { Button } from "@/components/ui/Button";
@@ -27,7 +27,7 @@ export function RegisterForm() {
   async function onSubmit(values: RegisterFormValues) {
     setFormError(null);
     try {
-      await registerUser(values);
+      await api.register(values);
       router.push("/login?registered=1");
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {

@@ -1,8 +1,6 @@
-/** Small inline icon set shared by the landing page, auth side panel and
- * dashboard — kept in one file so a new highlight list reuses an icon
- * instead of a page inlining its own one-off SVG. */
-
 import type { IconProps } from "@/types/type";
+
+// shared icon set so pages reuse these instead of inlining one-off SVGs
 
 export function ShieldIcon({ className }: IconProps) {
   return (

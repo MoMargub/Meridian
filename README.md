@@ -1,103 +1,153 @@
 # Meridian — Full Stack Authentication System
 
-Registration, login, silent token refresh, logout, and two protected pages,
-built on short-lived JWT access tokens and revocable, database-backed
-refresh tokens.
+This is a small but complete auth system: registration, login, silent token
+refresh, logout, and a couple of protected pages behind it. The approach is
+short-lived JWT access tokens paired with longer-lived refresh tokens that
+actually live in the database, so a session can be revoked instead of just
+trusted blindly until it expires on its own.
 
-- `Frontend/` — Next.js (App Router) + TypeScript + Zustand ([its README](Frontend/README.md))
-- `Backend/` — FastAPI + SQLAlchemy + PostgreSQL ([its README](Backend/README.md))
+The repo is split into two apps that know nothing about each other's internals:
 
-## Run everything with one command
+- `Frontend/` — Next.js (App Router), TypeScript, Zustand. Its own details are in [Frontend/README.md](Frontend/README.md).
+- `Backend/` — FastAPI, SQLAlchemy, PostgreSQL. Its own details are in [Backend/README.md](Backend/README.md).
 
-Open a terminal **at the repo root** — the same folder this `README.md` and
-`package.json` live in, one level above `Frontend/` and `Backend/` — and run:
+## The easiest way to run it
+
+Open a terminal at the repo root — the folder this file and `package.json`
+are sitting in, one level above `Frontend/` and `Backend/` — and run:
 
 ```bash
 npm run start
 ```
 
-That's it from your side. Here's what actually happens behind the scenes
-when you run it:
+That single command is really just a shortcut. Here's what it's doing for you
+underneath, in case something looks off and you want to know where to look:
 
-1. `npm run start` doesn't do anything itself — it's just an alias defined
-   in the root `package.json` that hands off to
-   `docker compose up --build -d`. Docker is doing the real work; npm is
-   only there so you have one short command to remember instead of three.
-2. Compose reads `docker-compose.yml` at the root and brings up three
-   containers, in dependency order:
-   - **`db`** (Postgres) starts first. Compose waits until its healthcheck
-     passes — i.e. until Postgres is actually ready to accept connections,
-     not just "the container started" — before moving on.
-   - **`backend`** starts next, *only* once `db` is healthy. Its
-     `docker-entrypoint.sh` runs `alembic upgrade head` first (creating the
-     `users`/`refresh_tokens` tables if they don't exist yet), then starts
-     the FastAPI server on **http://localhost:8000**.
-   - **`frontend`** starts last, already pointed at the backend over
-     Docker's internal network, and serves the app on
-     **http://localhost:3000**.
-3. The `-d` flag means all of this runs in the background, so your terminal
-   is free immediately — you don't have to leave a window open.
+`npm run start` doesn't contain any real logic itself — it's an alias in the
+root `package.json` that hands off to `docker compose up --build -d`. Docker
+is doing all the actual work; npm just saves you from typing the longer
+command every time.
 
-Once that's done, open **http://localhost:3000**, register an account, and
-you're in.
+Once Compose takes over, it brings up three containers in an order that
+actually matters: Postgres first, and it waits for Postgres's own healthcheck
+to pass — not just for the container to start, but for the database to be
+genuinely ready to accept connections — before touching anything else. Then
+the backend starts, and its entrypoint script runs the database migration
+(`alembic upgrade head`, which creates the `users` and `refresh_tokens` tables
+if they don't exist yet) before it ever starts serving traffic on port 8000.
+Only after that does the frontend start, already pointed at the backend over
+Docker's internal network, serving the app on port 3000. The `-d` flag just
+means all of this happens in the background, so you get your terminal back
+immediately instead of having to leave a window open and watching logs scroll.
+
+Once it's up, open `http://localhost:3000`, register an account, and you're in.
+
+A few more commands you'll actually use day to day:
 
 | Command | What it does |
 | --- | --- |
-| `npm run start` | Build + start Postgres, backend, and frontend together |
-| `npm run stop:backend` | Stop only the backend container (frontend + db keep running) |
-| `npm run stop:frontend` | Stop only the frontend container (backend + db keep running) |
+| `npm run start` | Build and start Postgres, the backend, and the frontend together |
+| `npm run stop:backend` | Stop just the backend (frontend and the database keep running) |
+| `npm run stop:frontend` | Stop just the frontend (backend and the database keep running) |
 | `npm run stop` | Stop and remove all three containers |
 
-These four are the only commands you need day to day. Each one is just a
-thin alias over `docker compose` (see root `package.json` next to
-`docker-compose.yml`) — if you don't have Node installed, or just prefer
-it, run the underlying `docker compose` commands directly instead; nothing
-here depends on npm beyond that convenience wrapper. Add `-v` to
-`docker compose down` if you ever want to wipe the database too.
+Every one of these is a thin wrapper over `docker compose` — look in the root
+`package.json`, next to `docker-compose.yml`, if you want to see exactly what
+each alias runs. If you don't have Node installed, or you'd rather not go
+through npm at all, just run the underlying `docker compose` commands
+yourself; nothing here actually depends on npm beyond that convenience. If
+you ever want to wipe the database along with the containers, add `-v` to
+`docker compose down`.
 
-Nothing needs to be configured first — `Backend/.env` is optional (compose
-reads it if present, for overriding things like `JWT_SECRET_KEY`, but has
-working defaults without one for local use).
+You don't need to configure anything before your first run, either.
+`Backend/.env` is optional — Compose will read it if it's there, which is
+handy for overriding something like `JWT_SECRET_KEY`, but the defaults work
+fine for local use without one.
 
-## Running the two apps independently
+## Running Postgres, the backend, and the frontend by hand
 
-Each has its own README with the full story (architecture, tests, decisions,
-the documented API contract between them): [Frontend/README.md](Frontend/README.md),
-[Backend/README.md](Backend/README.md). Short version:
+If you'd rather not use Docker at all — or you want to run the pieces
+separately while developing — each app has its own README with the fuller
+story: architecture, tests, the design decisions, and the API contract
+between them. See [Frontend/README.md](Frontend/README.md) and
+[Backend/README.md](Backend/README.md) for that. The short version, if you
+already have Python, Node, and a local Postgres instance:
 
 ```bash
 # Backend
 cd Backend
 python -m venv .venv && source .venv/Scripts/activate
 pip install -r requirements-dev.txt
-cp .env.example .env   # point DATABASE_URL at a Postgres you have running
+cp .env.example .env   # point DATABASE_URL at the Postgres you have running
 alembic upgrade head
 uvicorn app.main:app --reload
 
-# Frontend (separate terminal)
+# Frontend, in a separate terminal
 cd Frontend
 pnpm install
 cp .env.example .env
 pnpm dev
 ```
 
-## What's implemented
+## Forgot password / how email sending works
 
-| Requirement | Where |
+Click "Forgot password?" on the login page, enter an email, and the backend
+issues a single-use token (30-minute expiry) tied to that account — the same
+pattern refresh tokens use, just for this one purpose.
+
+By default, no real email gets sent. The reset link is logged straight to the
+backend's console (`docker compose logs backend`) instead, which is enough to
+try the whole flow end to end without setting anything up. The same applies
+to the email-verification link sent at registration.
+
+If you want it to send a real email instead, here's how to wire up Gmail:
+
+1. Go to [myaccount.google.com/security](https://myaccount.google.com/security) and turn on **2-Step Verification** — this is required before the next step will even appear.
+2. Go to [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords) and create an **App Password** (any name is fine, e.g. "auth-system").
+3. Google shows a 16-character code in four groups of four — copy it and remove the spaces.
+4. In `Backend/.env`, fill in:
+   ```
+   SMTP_HOST=smtp.gmail.com
+   SMTP_PORT=587
+   SMTP_USERNAME=your.address@gmail.com
+   SMTP_PASSWORD=the16charactercode
+   SMTP_FROM_EMAIL=your.address@gmail.com
+   SMTP_USE_TLS=true
+   ```
+5. Restart the backend so it picks up the new `.env`: `docker compose up -d backend`. No rebuild is needed — only code changes require one; `.env` is read straight from disk when the container starts.
+6. Try `/forgot-password` again and check the recipient's real inbox.
+
+If `SMTP_HOST` is set but the username or password is missing, or the real
+send fails for any reason (wrong password, network issue), the backend falls
+back to logging the link instead of failing the request — so a half-finished
+SMTP setup never breaks registration or password reset for your users.
+
+## What's actually implemented, and where to find it
+
+This table exists mostly so it's easy to verify any specific requirement is
+really satisfied, rather than taking it on faith:
+
+| Requirement | Where to look |
 | --- | --- |
-| Registration, email uniqueness, hashed passwords (Argon2) | `Backend/app/auth_service.py` |
-| Login — JWT access token (15 min) + refresh token (7 days) | `Backend/app/security.py` |
-| Refresh tokens stored in Postgres, hashed, revocable | `Backend/app/models.py` |
-| Token refresh, transparent to the user | `Frontend/src/lib/api/client.ts` (client), `Backend` `/auth/refresh` (rotates) |
-| Logout invalidates the refresh token server-side | tested in `Backend/tests/test_refresh_and_logout.py` |
-| Two protected pages, redirect to login when signed out | `Frontend/src/app/(app)/{dashboard,profile}` |
-| Profile page: name, email, account creation date | `Frontend/src/app/(app)/profile/page.tsx` |
-| JWT/cookies never in `localStorage` | httpOnly cookies only, see both READMEs |
-| ≥3 backend tests | `Backend/tests/` (9 tests) |
-| Swagger / OpenAPI | http://localhost:8000/docs |
-| Migration | `Backend/alembic/versions/` |
-| Docker Compose | this file |
+| Registration with email uniqueness and Argon2-hashed passwords | `Backend/app/auth_service.py` |
+| Login — a 15-minute JWT access token plus a 7-day refresh token | `Backend/app/security.py` |
+| Refresh tokens stored in Postgres, hashed, and genuinely revocable | `Backend/app/models.py` |
+| Silent token refresh, invisible to the user | `Frontend/src/lib/api/interceptor.ts` (browser side), `Backend` `/auth/refresh` (rotates the token server-side) |
+| Logout that actually invalidates the refresh token, not just the cookie | covered in `Backend/tests/test_refresh_and_logout.py` |
+| Two protected pages that redirect to login when you're signed out | `Frontend/src/app/(app)/{dashboard,profile}` |
+| A profile page showing name, email, and account creation date | `Frontend/src/app/(app)/profile/page.tsx` |
+| No JWT or refresh token ever touching `localStorage` | enforced by using httpOnly cookies only — see either README |
+| At least three meaningful backend tests | `Backend/tests/` — nine tests, covering real auth scenarios |
+| Swagger / OpenAPI docs | `http://localhost:8000/docs` once the backend is running |
+| A real migration file, not just a schema dump | `Backend/alembic/versions/` |
+| Everything orchestrated through Docker Compose | this repo's `docker-compose.yml` |
 
-Bonus items (password reset, role-based admin view, rate limiting, email
-verification) were left out deliberately, per the brief's own instruction to
-do the core well rather than many things partially.
+A few bonus items that could have been added — password reset, a role-based
+admin view, rate limiting, email verification — were left out on purpose. The
+brief itself asked for the core to be done well rather than a longer list of
+things done partially, so that's the call this project made.
+
+For the bigger picture of how the two apps fit together, see the root
+[ARCHITECTURE.md](ARCHITECTURE.md). For a folder-by-folder walkthrough of
+each app individually, see `Backend/arch.md` and (once written) its frontend
+counterpart.

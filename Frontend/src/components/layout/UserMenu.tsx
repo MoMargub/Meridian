@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAuthStore } from "@/store/auth-store";
-import { logout } from "@/lib/api/auth";
+import { api } from "@/lib/api/api";
 import { cn } from "@/lib/cn";
 
 function initials(name: string) {
@@ -44,10 +44,9 @@ export function UserMenu() {
   async function handleLogout() {
     setSigningOut(true);
     try {
-      await logout();
+      await api.logout();
     } catch {
-      // Cookie is cleared server-side on a best-effort basis; proceed
-      // regardless so the user is never stuck unable to sign out.
+      // backend clears the cookie either way, so we still sign the user out locally
     }
     clear();
     router.push("/login");
@@ -72,7 +71,7 @@ export function UserMenu() {
         aria-haspopup="menu"
         className="flex items-center gap-2.5 rounded-full py-1 pl-1 pr-2.5 transition-colors hover:bg-slate-100"
       >
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-indigo-500 via-violet-500 to-fuchsia-500 text-sm font-semibold text-white shadow-sm shadow-indigo-500/30">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-linear-to-br from-indigo-500 via-violet-500 to-fuchsia-500 text-sm font-semibold text-white shadow-sm shadow-indigo-500/30">
           {initials(user.name) || "?"}
         </span>
         <span className="hidden text-left sm:block">

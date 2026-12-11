@@ -4,24 +4,38 @@ from uuid import UUID
 import jwt
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import get_settings
 from app.exceptions import (
     EmailAlreadyRegisteredError,
     InvalidAccessTokenError,
     InvalidCredentialsError,
     InvalidRefreshTokenError,
+    InvalidResetTokenError,
+    InvalidVerificationTokenError,
+    SamePasswordError,
     UserNotFoundError,
 )
+from app.mailer import send_password_reset_email, send_verification_email
 from app.models import User
-from app.repositories import RefreshTokenRepository, UserRepository
+from app.repositories import (
+    EmailVerificationTokenRepository,
+    PasswordResetTokenRepository,
+    RefreshTokenRepository,
+    UserRepository,
+)
 from app.schemas import UserCreate, UserLogin
 from app.security import (
     create_access_token,
     decode_access_token,
+    hash_opaque_token,
     hash_password,
     hash_refresh_token,
+    issue_opaque_token,
     issue_refresh_token,
     verify_password,
 )
+
+_settings = get_settings()
 
 
 @dataclass(frozen=True)
@@ -37,6 +51,8 @@ class AuthService:
         self._session = session
         self._users = UserRepository(session)
         self._refresh_tokens = RefreshTokenRepository(session)
+        self._password_reset_tokens = PasswordResetTokenRepository(session)
+        self._verification_tokens = EmailVerificationTokenRepository(session)
 
     async def register(self, data: UserCreate) -> User:
         existing = await self._users.get_by_email(data.email)
@@ -48,7 +64,12 @@ class AuthService:
             email=data.email,
             password_hash=hash_password(data.password),
         )
+        verification = issue_opaque_token(_settings.email_verification_token_expire_seconds)
+        await self._verification_tokens.create(
+            user_id=user.id, token_hash=verification.hash, expires_at=verification.expires_at
+        )
         await self._session.commit()
+        send_verification_email(user.email, verification.raw)
         return user
 
     async def authenticate(self, data: UserLogin) -> User:
@@ -72,8 +93,7 @@ class AuthService:
         )
 
     async def refresh_session(self, raw_refresh_token: str) -> IssuedSession:
-        """Rotates the refresh token: the old one is revoked and a new one
-        issued, so a stolen-but-already-used cookie stops working."""
+        # rotates the token: old one revoked, new one issued, so a reused cookie stops working
         token_hash = hash_refresh_token(raw_refresh_token)
         existing = await self._refresh_tokens.get_valid_by_hash(token_hash)
         if existing is None:
@@ -87,8 +107,7 @@ class AuthService:
         return await self.issue_session(user)
 
     async def revoke_session(self, raw_refresh_token: str) -> None:
-        """Idempotent: logging out twice, or with a stale cookie, is a no-op
-        rather than an error — there's nothing meaningful to report back."""
+        # idempotent — logging out twice or with a stale cookie is just a no-op
         await self._refresh_tokens.revoke_by_hash(hash_refresh_token(raw_refresh_token))
         await self._session.commit()
 
@@ -103,3 +122,50 @@ class AuthService:
         if user is None:
             raise UserNotFoundError()
         return user
+
+    async def request_password_reset(self, email: str) -> None:
+        # always succeeds either way — a differing response would leak which emails are registered
+        user = await self._users.get_by_email(email)
+        if user is None:
+            return
+
+        reset = issue_opaque_token(_settings.password_reset_token_expire_seconds)
+        await self._password_reset_tokens.create(
+            user_id=user.id, token_hash=reset.hash, expires_at=reset.expires_at
+        )
+        await self._session.commit()
+        send_password_reset_email(user.email, reset.raw)
+
+    async def reset_password(self, raw_token: str, new_password: str) -> None:
+        token = await self._password_reset_tokens.get_valid_by_hash(hash_opaque_token(raw_token))
+        if token is None:
+            raise InvalidResetTokenError()
+
+        user = await self._users.get_by_id(token.user_id)
+        if user is None:
+            raise InvalidResetTokenError()
+
+        if verify_password(new_password, user.password_hash):
+            raise SamePasswordError()
+
+        await self._users.set_password_hash(user, hash_password(new_password))
+        await self._password_reset_tokens.mark_used(token)
+        # a password reset should end every session a stolen cookie was riding on
+        await self._refresh_tokens.revoke_all_for_user(user.id)
+        await self._session.commit()
+
+    async def verify_email(self, raw_token: str) -> None:
+        token = await self._verification_tokens.get_valid_by_hash(hash_opaque_token(raw_token))
+        if token is None:
+            raise InvalidVerificationTokenError()
+
+        user = await self._users.get_by_id(token.user_id)
+        if user is None:
+            raise InvalidVerificationTokenError()
+
+        await self._users.mark_email_verified(user)
+        await self._verification_tokens.mark_used(token)
+        await self._session.commit()
+
+    async def list_users(self) -> list[User]:
+        return await self._users.list_all()

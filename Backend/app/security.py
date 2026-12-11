@@ -1,12 +1,3 @@
-"""Password hashing, JWT access tokens, and opaque refresh token handling.
-
-Access tokens are stateless JWTs (short-lived, never persisted). Refresh
-tokens are opaque random strings: the raw value goes to the client in a
-cookie, but only its SHA-256 hash is ever stored in the database. That way
-a database leak alone can't be replayed as a valid refresh token, and
-revoking a session is a single row update rather than a JWT denylist.
-"""
-
 import hashlib
 import secrets
 from dataclasses import dataclass
@@ -61,7 +52,7 @@ def create_access_token(user_id: UUID, role: str) -> AccessToken:
 
 
 def decode_access_token(token: str) -> dict:
-    """Raises jwt.PyJWTError (caught by the caller) if invalid/expired."""
+    # raises jwt.PyJWTError if the token is invalid or expired; caller handles it
     return jwt.decode(token, _settings.jwt_secret_key, algorithms=[_settings.jwt_algorithm])
 
 
@@ -83,11 +74,31 @@ def issue_refresh_token() -> RefreshToken:
     )
     return RefreshToken(
         raw=raw,
-        hash=hash_refresh_token(raw),
+        hash=hash_opaque_token(raw),
         expires_at=expires_at,
         expires_in_seconds=_settings.refresh_token_expire_seconds,
     )
 
 
 def hash_refresh_token(raw_token: str) -> str:
+    return hash_opaque_token(raw_token)
+
+
+# --- Opaque single-use tokens (password reset, email verification) --------
+
+
+@dataclass(frozen=True)
+class OpaqueToken:
+    raw: str
+    hash: str
+    expires_at: datetime
+
+
+def issue_opaque_token(expire_seconds: int) -> OpaqueToken:
+    raw = secrets.token_urlsafe(32)
+    expires_at = datetime.now(UTC) + timedelta(seconds=expire_seconds)
+    return OpaqueToken(raw=raw, hash=hash_opaque_token(raw), expires_at=expires_at)
+
+
+def hash_opaque_token(raw_token: str) -> str:
     return hashlib.sha256(raw_token.encode("utf-8")).hexdigest()

@@ -4,9 +4,25 @@ import type {
   InputHTMLAttributes,
 } from "react";
 import type { z } from "zod";
-import type { loginSchema, registerSchema } from "@/lib/validation/auth";
+import type {
+  forgotPasswordSchema,
+  loginSchema,
+  registerSchema,
+  resetPasswordSchema,
+} from "@/lib/validation/auth";
 
-// --- Domain / API contract --------------------------------------------------
+// augments axios's own config type so the retry flag is known wherever AxiosRequestConfig is used
+declare module "axios" {
+  export interface AxiosRequestConfig {
+    __isRetry?: boolean;
+  }
+}
+
+// shape of an error body the backend sends back (FastAPI uses "detail", this app's own handlers use "message")
+export interface ApiErrorResponseBody {
+  message?: string;
+  detail?: string;
+}
 
 export type UserRole = "admin" | "user";
 
@@ -15,6 +31,7 @@ export interface AuthUser {
   name: string;
   email: string;
   role: UserRole;
+  emailVerified: boolean;
   createdAt: string;
 }
 
@@ -29,12 +46,28 @@ export interface RegisterPayload {
   password: string;
 }
 
-// --- Form values (inferred from the Zod schemas in lib/validation/auth.ts) -
+export interface ForgotPasswordPayload {
+  email: string;
+}
 
+export interface ResetPasswordPayload {
+  token: string;
+  password: string;
+}
+
+export interface VerifyEmailPayload {
+  token: string;
+}
+
+export interface MessageResponse {
+  message: string;
+}
+
+// inferred from the Zod schemas in lib/validation/auth.ts
 export type LoginFormValues = z.infer<typeof loginSchema>;
 export type RegisterFormValues = z.infer<typeof registerSchema>;
-
-// --- Global auth store -------------------------------------------------------
+export type ForgotPasswordFormValues = z.infer<typeof forgotPasswordSchema>;
+export type ResetPasswordFormValues = z.infer<typeof resetPasswordSchema>;
 
 export type AuthStatus = "idle" | "authenticated" | "unauthenticated";
 
@@ -44,15 +77,6 @@ export interface AuthState {
   setUser: (user: AuthUser) => void;
   clear: () => void;
 }
-
-// --- lib/api/client.ts -------------------------------------------------------
-
-export interface RequestOptions {
-  method?: string;
-  body?: object;
-}
-
-// --- UI components ------------------------------------------------------------
 
 export type AlertVariant = "error" | "success" | "info";
 

@@ -7,15 +7,21 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { loginSchema } from "@/lib/validation/auth";
 import type { LoginFormValues } from "@/types/type";
-import { login } from "@/lib/api/auth";
-import { ApiError } from "@/lib/api/client";
+import { api } from "@/lib/api/api";
+import { ApiError } from "@/lib/api/interceptor";
 import { useAuthStore } from "@/store/auth-store";
 import { Input } from "@/components/ui/Input";
 import { PasswordInput } from "@/components/ui/PasswordInput";
 import { Button } from "@/components/ui/Button";
 import { Alert } from "@/components/ui/Alert";
 
-export function LoginForm({ justRegistered }: { justRegistered?: boolean }) {
+export function LoginForm({
+  justRegistered,
+  justReset,
+}: {
+  justRegistered?: boolean;
+  justReset?: boolean;
+}) {
   const router = useRouter();
   const setUser = useAuthStore((state) => state.setUser);
   const [formError, setFormError] = useState<string | null>(null);
@@ -29,7 +35,7 @@ export function LoginForm({ justRegistered }: { justRegistered?: boolean }) {
   async function onSubmit(values: LoginFormValues) {
     setFormError(null);
     try {
-      const user = await login(values);
+      const user = await api.login(values);
       setUser(user);
       router.push("/dashboard");
     } catch (err) {
@@ -48,6 +54,9 @@ export function LoginForm({ justRegistered }: { justRegistered?: boolean }) {
       {justRegistered && !formError && (
         <Alert variant="success">Account created. Sign in to continue.</Alert>
       )}
+      {justReset && !formError && (
+        <Alert variant="success">Password updated. Sign in with your new password.</Alert>
+      )}
       {formError && <Alert variant="error">{formError}</Alert>}
 
       <Input
@@ -58,13 +67,21 @@ export function LoginForm({ justRegistered }: { justRegistered?: boolean }) {
         error={errors.email?.message}
         {...register("email")}
       />
-      <PasswordInput
-        label="Password"
-        autoComplete="current-password"
-        placeholder="••••••••"
-        error={errors.password?.message}
-        {...register("password")}
-      />
+      <div className="flex flex-col gap-1.5">
+        <PasswordInput
+          label="Password"
+          autoComplete="current-password"
+          placeholder="••••••••"
+          error={errors.password?.message}
+          {...register("password")}
+        />
+        <Link
+          href="/forgot-password"
+          className="self-end text-sm font-medium text-indigo-600 hover:text-indigo-700"
+        >
+          Forgot password?
+        </Link>
+      </div>
 
       <Button type="submit" isLoading={isSubmitting}>
         Sign in

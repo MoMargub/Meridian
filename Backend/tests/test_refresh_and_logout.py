@@ -19,7 +19,7 @@ async def test_refresh_rotates_the_refresh_token_and_old_one_stops_working(
     assert first_refresh.status_code == 200
     assert client.cookies["refresh_token"] != old_refresh_token
 
-    # Replay the token the server already rotated away from.
+    # replay the token the server already rotated away from
     client.cookies.set("refresh_token", old_refresh_token)
     replayed = await client.post("/auth/refresh")
 
@@ -35,9 +35,7 @@ async def test_logout_invalidates_the_refresh_token(
     logout = await client.post("/auth/logout")
     assert logout.status_code == 200
 
-    # The server's Set-Cookie(Max-Age=0) already clears it client-side; set
-    # the pre-logout value back by hand to prove the *server* revoked the
-    # token, not just that the cookie jar forgot it.
+    # set the pre-logout value back by hand to prove the server revoked it, not just the cookie jar
     client.cookies.set("refresh_token", refresh_token_before_logout)
     refresh_attempt = await client.post("/auth/refresh")
 

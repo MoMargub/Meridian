@@ -1,25 +1,20 @@
-# --- deps: install dependencies only (its own layer so `pnpm install` is
-#     skipped on rebuilds that only touch application code) -----------------
+# own layer so pnpm install is skipped on rebuilds that only touch app code
 FROM node:22-alpine AS deps
 WORKDIR /srv
 RUN corepack enable && corepack prepare pnpm@10.34.4 --activate
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 
-# --- builder: production build, standalone output -------------------------
 FROM node:22-alpine AS builder
 WORKDIR /srv
 RUN corepack enable && corepack prepare pnpm@10.34.4 --activate
 COPY --from=deps /srv/node_modules ./node_modules
 COPY . .
-# next.config.ts's rewrites() runs once at build time and its resolved
-# destination is frozen into .next/routes-manifest.json — a runtime-only
-# env var on the "runner" stage below would arrive too late to affect it.
+# rewrites() resolves and freezes this into routes-manifest.json at build time, not runtime
 ARG API_BASE_URL=http://localhost:8000
 ENV API_BASE_URL=$API_BASE_URL
 RUN pnpm build
 
-# --- runner: just the traced standalone server, nothing else --------------
 FROM node:22-alpine AS runner
 WORKDIR /srv
 ENV NODE_ENV=production

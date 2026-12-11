@@ -6,8 +6,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.auth_service import AuthService
 from app.cookies import ACCESS_TOKEN_COOKIE
 from app.database import get_db
-from app.exceptions import InvalidAccessTokenError
-from app.models import User
+from app.exceptions import AdminAccessRequiredError, EmailNotVerifiedError, InvalidAccessTokenError
+from app.models import User, UserRole
 
 DbSession = Annotated[AsyncSession, Depends(get_db)]
 
@@ -27,3 +27,15 @@ async def get_current_user(request: Request, auth_service: AuthServiceDep) -> Us
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
+
+
+async def require_verified_admin(current_user: CurrentUser) -> User:
+    # two independent gates: role (RBAC) and verification status, each its own 403
+    if current_user.role != UserRole.admin:
+        raise AdminAccessRequiredError()
+    if not current_user.email_verified:
+        raise EmailNotVerifiedError()
+    return current_user
+
+
+AdminUser = Annotated[User, Depends(require_verified_admin)]

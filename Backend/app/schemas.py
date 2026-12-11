@@ -11,11 +11,16 @@ _UPPERCASE_RE = re.compile(r"[A-Z]")
 _DIGIT_RE = re.compile(r"\d")
 
 
-class CamelModel(BaseModel):
-    """Base for response schemas: fields are declared snake_case (matching
-    ORM attribute names) but serialize as camelCase (matching the frontend's
-    AuthUser type), e.g. `created_at` -> `createdAt`."""
+def _validate_password_strength(value: str) -> str:
+    if not _UPPERCASE_RE.search(value):
+        raise ValueError("Include at least one uppercase letter")
+    if not _DIGIT_RE.search(value):
+        raise ValueError("Include at least one number")
+    return value
 
+
+class CamelModel(BaseModel):
+    # fields stay snake_case here but serialize as camelCase for the frontend
     model_config = ConfigDict(
         alias_generator=to_camel,
         populate_by_name=True,
@@ -35,11 +40,7 @@ class UserCreate(BaseModel):
     @field_validator("password")
     @classmethod
     def password_must_be_strong(cls, value: str) -> str:
-        if not _UPPERCASE_RE.search(value):
-            raise ValueError("Include at least one uppercase letter")
-        if not _DIGIT_RE.search(value):
-            raise ValueError("Include at least one number")
-        return value
+        return _validate_password_strength(value)
 
     @field_validator("name")
     @classmethod
@@ -60,4 +61,23 @@ class UserRead(CamelModel):
     name: str
     email: EmailStr
     role: UserRole
+    email_verified: bool
     created_at: datetime
+
+
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str = Field(min_length=1)
+    password: str = Field(min_length=8, max_length=128)
+
+    @field_validator("password")
+    @classmethod
+    def password_must_be_strong(cls, value: str) -> str:
+        return _validate_password_strength(value)
+
+
+class VerifyEmailRequest(BaseModel):
+    token: str = Field(min_length=1)

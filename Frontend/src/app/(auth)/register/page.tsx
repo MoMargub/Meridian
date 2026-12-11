@@ -11,7 +11,7 @@ export default function RegisterPage() {
       <div className="animate-in flex flex-col gap-1.5">
         <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
           Create your{" "}
-          <span className="bg-gradient-to-r from-indigo-600 to-fuchsia-600 bg-clip-text text-transparent">
+          <span className="bg-linear-to-r from-indigo-600 to-fuchsia-600 bg-clip-text text-transparent">
             account
           </span>
         </h1>

@@ -7,13 +7,18 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 from sqlalchemy.pool import StaticPool
 
 from app.database import Base, get_db
+from app.mailer import _settings as mailer_settings
 from app.main import create_app
+from app.rate_limit import limiter
 
-# Tests run against an in-memory SQLite database instead of Postgres: it's
-# the same SQLAlchemy models/metadata, needs no external service, and is fast
-# enough to run on every save. A single StaticPool connection is shared for
-# the whole test so the in-memory database isn't thrown away between calls.
+# in-memory SQLite instead of Postgres — same models, no external service, fast
 TEST_DATABASE_URL = "sqlite+aiosqlite://"
+
+
+@pytest.fixture(autouse=True)
+def _never_send_real_email(monkeypatch: pytest.MonkeyPatch) -> None:
+    # tests must stay hermetic even if the developer's own .env has real SMTP creds in it
+    monkeypatch.setattr(mailer_settings, "smtp_host", "")
 
 
 @pytest_asyncio.fixture
@@ -32,6 +37,9 @@ async def session_factory() -> AsyncGenerator[async_sessionmaker[AsyncSession], 
 async def client(
     session_factory: async_sessionmaker[AsyncSession],
 ) -> AsyncGenerator[AsyncClient, None]:
+    # module-level singleton — reset it or attempts from an earlier test carry over
+    limiter.reset()
+
     app = create_app()
 
     async def override_get_db() -> AsyncGenerator[AsyncSession, None]:

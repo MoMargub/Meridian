@@ -8,9 +8,9 @@ export const metadata: Metadata = {
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ registered?: string }>;
+  searchParams: Promise<{ registered?: string; reset?: string }>;
 }) {
-  const { registered } = await searchParams;
+  const { registered, reset } = await searchParams;
 
   return (
     <div className="flex flex-col gap-8">
@@ -20,7 +20,7 @@ export default async function LoginPage({
         </h1>
         <p className="text-sm text-slate-500">Sign in to continue to your account.</p>
       </div>
-      <LoginForm justRegistered={registered === "1"} />
+      <LoginForm justRegistered={registered === "1"} justReset={reset === "1"} />
     </div>
   );
 }

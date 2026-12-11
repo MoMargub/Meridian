@@ -39,8 +39,7 @@ const sessionFacts = [
 ];
 
 export default async function DashboardPage() {
-  // Re-uses the same cached call the (app) layout already made for its
-  // auth guard — no extra round-trip to the backend.
+  // same cached call the (app) layout already made, so no extra round-trip here
   const user = await getCurrentUserServer();
   const statValues = [
     <Badge key="role" variant="accent" className="w-fit">

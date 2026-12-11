@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/cn";
+import { useAuthStore } from "@/store/auth-store";
 
 const links = [
   { href: "/dashboard", label: "Dashboard" },
@@ -11,10 +12,12 @@ const links = [
 
 export function NavLinks() {
   const pathname = usePathname();
+  const user = useAuthStore((state) => state.user);
+  const visibleLinks = user?.role === "admin" ? [...links, { href: "/admin/users", label: "Users" }] : links;
 
   return (
     <nav className="flex items-center gap-1">
-      {links.map((link) => {
+      {visibleLinks.map((link) => {
         const active = pathname === link.href;
         return (
           <Link

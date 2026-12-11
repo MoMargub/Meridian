@@ -1,14 +1,8 @@
-"""httpOnly cookie helpers shared by the login/refresh/logout routes.
-
-Centralised so every cookie this API sets or clears agrees on attributes
-(Path, SameSite, Secure) — a mismatch between set and delete is a classic way
-to leave a stale cookie the browser won't overwrite.
-"""
-
 from fastapi import Response
 
 from app.config import get_settings
 
+# every cookie this API sets or clears shares these attributes, so none goes stale
 ACCESS_TOKEN_COOKIE = "access_token"
 REFRESH_TOKEN_COOKIE = "refresh_token"
 

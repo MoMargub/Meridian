@@ -1,14 +1,3 @@
-"""Domain-level exceptions and their mapping to HTTP responses.
-
-Services raise these instead of HTTPException so they stay framework-agnostic
-and testable in isolation. `register_exception_handlers` maps each one to an
-HTTP response at the edge of the application, in the same shape every error
-response uses: `{"message": "<human readable>", "errors": {...}}` (errors
-omitted when there's nothing field-specific to report), so the frontend's
-generic error handling (`err.message`) always has something sensible to show
-a user, regardless of which layer raised it.
-"""
-
 import logging
 
 from fastapi import FastAPI, Request, status
@@ -19,8 +8,7 @@ logger = logging.getLogger("app.errors")
 
 
 class AppError(Exception):
-    """Base class for all domain errors. `message` is safe to show a user."""
-
+    # services raise these instead of HTTPException so they stay framework-agnostic
     status_code: int = 500
     message: str = "Something went wrong. Please try again."
 
@@ -55,6 +43,31 @@ class UserNotFoundError(AppError):
     message = "Your session has expired. Please sign in again."
 
 
+class InvalidResetTokenError(AppError):
+    status_code = 400
+    message = "This reset link is invalid or has expired."
+
+
+class InvalidVerificationTokenError(AppError):
+    status_code = 400
+    message = "This verification link is invalid or has expired."
+
+
+class SamePasswordError(AppError):
+    status_code = 400
+    message = "This is your current password. Please choose a different one."
+
+
+class AdminAccessRequiredError(AppError):
+    status_code = 403
+    message = "You don't have access to this resource."
+
+
+class EmailNotVerifiedError(AppError):
+    status_code = 403
+    message = "Verify your email to access this resource."
+
+
 def _error_body(message: str, errors: dict[str, str] | None = None) -> dict:
     body: dict = {"message": message}
     if errors:
@@ -71,7 +84,7 @@ def register_exception_handlers(app: FastAPI) -> None:
     async def handle_validation_error(_: Request, exc: RequestValidationError) -> JSONResponse:
         field_errors: dict[str, str] = {}
         for error in exc.errors():
-            # error["loc"] looks like ("body", "email") — drop the "body"/"query" prefix.
+            # drop the "body"/"query" prefix pydantic puts on the error location
             field = ".".join(str(part) for part in error["loc"][1:]) or "request"
             field_errors.setdefault(field, error["msg"])
 
