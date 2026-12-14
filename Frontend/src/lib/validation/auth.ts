@@ -1,28 +1,30 @@
 import { z } from "zod";
 
+const email = z.string().min(1, "Email is required").email("Enter a valid email address");
+
+// shared by registration and password reset so a future rule change (e.g. a special character)
+// only needs to happen once
+const strongPassword = z
+  .string()
+  .min(8, "Password must be at least 8 characters")
+  .regex(/[A-Z]/, "Include at least one uppercase letter")
+  .regex(/[0-9]/, "Include at least one number");
+
 export const loginSchema = z.object({
-  email: z.string().min(1, "Email is required").email("Enter a valid email address"),
+  email,
   password: z.string().min(1, "Password is required"),
 });
 
 export const registerSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters"),
-  email: z.string().min(1, "Email is required").email("Enter a valid email address"),
-  password: z
-    .string()
-    .min(8, "Password must be at least 8 characters")
-    .regex(/[A-Z]/, "Include at least one uppercase letter")
-    .regex(/[0-9]/, "Include at least one number"),
+  email,
+  password: strongPassword,
 });
 
 export const forgotPasswordSchema = z.object({
-  email: z.string().min(1, "Email is required").email("Enter a valid email address"),
+  email,
 });
 
 export const resetPasswordSchema = z.object({
-  password: z
-    .string()
-    .min(8, "Password must be at least 8 characters")
-    .regex(/[A-Z]/, "Include at least one uppercase letter")
-    .regex(/[0-9]/, "Include at least one number"),
+  password: strongPassword,
 });

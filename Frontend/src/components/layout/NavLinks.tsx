@@ -23,10 +23,11 @@ export function NavLinks() {
           <Link
             key={link.href}
             href={link.href}
+            prefetch={false}
             className={cn(
               "rounded-lg px-3 py-2 text-sm font-medium transition-all",
               active
-                ? "bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-sm shadow-indigo-500/25"
+                ? "bg-linear-to-r from-indigo-600 to-violet-600 text-white shadow-sm shadow-indigo-500/25"
                 : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
             )}
           >

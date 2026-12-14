@@ -19,7 +19,7 @@ export default async function ResetPasswordPage({
       <div className="flex flex-col gap-6">
         <Alert variant="error">
           This reset link is missing its token. Request a new one from the{" "}
-          <Link href="/forgot-password" className="font-medium underline">
+          <Link href="/forgot-password" prefetch={false} className="font-medium underline">
             forgot password
           </Link>{" "}
           page.

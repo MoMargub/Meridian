@@ -132,22 +132,25 @@ really satisfied, rather than taking it on faith:
 | Registration with email uniqueness and Argon2-hashed passwords | `Backend/app/auth_service.py` |
 | Login — a 15-minute JWT access token plus a 7-day refresh token | `Backend/app/security.py` |
 | Refresh tokens stored in Postgres, hashed, and genuinely revocable | `Backend/app/models.py` |
-| Silent token refresh, invisible to the user | `Frontend/src/lib/api/interceptor.ts` (browser side), `Backend` `/auth/refresh` (rotates the token server-side) |
+| Silent token refresh — in the browser (axios interceptor) and across a full page reload (middleware) | `Frontend/src/lib/api/interceptor.ts`, `Frontend/src/middleware.ts`; `Backend` `/v1/auth/refresh` rotates the token server-side |
+| A live countdown on the dashboard showing exactly how long the access token has left | `Backend/app/cookies.py` (`access_token_expires_at`, readable on purpose), `Frontend/src/components/auth/AccessTokenCountdown.tsx` |
 | Logout that actually invalidates the refresh token, not just the cookie | covered in `Backend/tests/test_refresh_and_logout.py` |
+| Password reset via a single-use, 30-minute emailed token | `Backend/app/auth_service.py` (`request_password_reset`/`reset_password`), `Frontend/src/app/(auth)/{forgot-password,reset-password}` |
+| Email verification via a single-use, 24-hour emailed token | `Backend/app/auth_service.py` (`verify_email`), `Frontend/src/app/verify-email` |
+| Role-based admin view, server- and API-enforced, not just hidden in the UI | `Backend/app/deps.py` (`AdminUser`), `Frontend/src/app/(app)/admin` |
+| Rate limiting on every credential/token-guessing endpoint (login, register, forgot/reset-password, verify-email) | `Backend/app/rate_limit.py`, decorators in `Backend/app/routes.py` |
+| Fails fast in production if `JWT_SECRET_KEY`/`COOKIE_SECURE` are left at insecure defaults | `Backend/app/config.py` (`Settings._refuse_insecure_production_config`) |
 | Two protected pages that redirect to login when you're signed out | `Frontend/src/app/(app)/{dashboard,profile}` |
 | A profile page showing name, email, and account creation date | `Frontend/src/app/(app)/profile/page.tsx` |
 | No JWT or refresh token ever touching `localStorage` | enforced by using httpOnly cookies only — see either README |
-| At least three meaningful backend tests | `Backend/tests/` — nine tests, covering real auth scenarios |
+| Versioned API (`/v1`) | `Backend/app/main.py`; `Frontend/next.config.ts` rewrite, `lib/api/server.ts`, `middleware.ts` |
+| Baseline security headers on every response, both apps | `Backend/app/main.py` (`add_security_headers`), `Frontend/next.config.ts` (`headers()`) |
+| Meaningful backend tests | `Backend/tests/` — 25 tests across 8 files, covering real auth scenarios |
+| Frontend unit tests | `Frontend/src/middleware.test.ts` — 3 tests covering the session-refresh decision: valid token, silent refresh, dead refresh token |
 | Swagger / OpenAPI docs | `http://localhost:8000/docs` once the backend is running |
 | A real migration file, not just a schema dump | `Backend/alembic/versions/` |
 | Everything orchestrated through Docker Compose | this repo's `docker-compose.yml` |
 
-A few bonus items that could have been added — password reset, a role-based
-admin view, rate limiting, email verification — were left out on purpose. The
-brief itself asked for the core to be done well rather than a longer list of
-things done partially, so that's the call this project made.
-
-For the bigger picture of how the two apps fit together, see the root
-[ARCHITECTURE.md](ARCHITECTURE.md). For a folder-by-folder walkthrough of
-each app individually, see `Backend/arch.md` and (once written) its frontend
-counterpart.
+For the bigger picture of how the two apps fit together — and a deeper,
+file-by-file walkthrough of each one — see the root
+[ARCHITECTURE.md](ARCHITECTURE.md).

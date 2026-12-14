@@ -8,7 +8,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { resetPasswordSchema } from "@/lib/validation/auth";
 import type { ResetPasswordFormValues } from "@/types/type";
 import { api } from "@/lib/api/api";
-import { ApiError } from "@/lib/api/interceptor";
+import { toErrorMessage } from "@/lib/api/interceptor";
 import { PasswordInput } from "@/components/ui/PasswordInput";
 import { Button } from "@/components/ui/Button";
 import { Alert } from "@/components/ui/Alert";
@@ -30,7 +30,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
       router.push("/login?reset=1");
     } catch (err) {
       // the backend's message already distinguishes an expired token from a reused password
-      setFormError(err instanceof ApiError ? err.message : "Something went wrong. Please try again.");
+      setFormError(toErrorMessage(err));
     }
   }
 
@@ -52,7 +52,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
       </Button>
 
       <p className="text-center text-sm text-slate-500">
-        <Link href="/login" className="font-medium text-indigo-600 hover:text-indigo-700">
+        <Link href="/login" prefetch={false} className="font-medium text-indigo-600 hover:text-indigo-700">
           Back to sign in
         </Link>
       </p>

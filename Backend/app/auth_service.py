@@ -1,3 +1,4 @@
+import secrets
 from dataclasses import dataclass
 from uuid import UUID
 
@@ -16,26 +17,23 @@ from app.exceptions import (
     UserNotFoundError,
 )
 from app.mailer import send_password_reset_email, send_verification_email
-from app.models import User
-from app.repositories import (
-    EmailVerificationTokenRepository,
-    PasswordResetTokenRepository,
-    RefreshTokenRepository,
-    UserRepository,
-)
+from app.models import EmailVerificationToken, PasswordResetToken, User
+from app.repositories import RefreshTokenRepository, SingleUseTokenRepository, UserRepository
 from app.schemas import UserCreate, UserLogin
 from app.security import (
     create_access_token,
     decode_access_token,
     hash_opaque_token,
     hash_password,
-    hash_refresh_token,
     issue_opaque_token,
     issue_refresh_token,
     verify_password,
 )
 
 _settings = get_settings()
+# hashed once at import time; used when the email doesn't exist so a login attempt
+# against an unregistered address takes the same time as a wrong password, not less
+_DUMMY_PASSWORD_HASH = hash_password(secrets.token_urlsafe(32))
 
 
 @dataclass(frozen=True)
@@ -51,8 +49,8 @@ class AuthService:
         self._session = session
         self._users = UserRepository(session)
         self._refresh_tokens = RefreshTokenRepository(session)
-        self._password_reset_tokens = PasswordResetTokenRepository(session)
-        self._verification_tokens = EmailVerificationTokenRepository(session)
+        self._password_reset_tokens = SingleUseTokenRepository(session, PasswordResetToken)
+        self._verification_tokens = SingleUseTokenRepository(session, EmailVerificationToken)
 
     async def register(self, data: UserCreate) -> User:
         existing = await self._users.get_by_email(data.email)
@@ -74,12 +72,14 @@ class AuthService:
 
     async def authenticate(self, data: UserLogin) -> User:
         user = await self._users.get_by_email(data.email)
-        if user is None or not verify_password(data.password, user.password_hash):
+        password_hash = user.password_hash if user is not None else _DUMMY_PASSWORD_HASH
+        password_ok = verify_password(data.password, password_hash)
+        if user is None or not password_ok:
             raise InvalidCredentialsError()
         return user
 
     async def issue_session(self, user: User) -> IssuedSession:
-        access = create_access_token(user.id, user.role.value)
+        access = create_access_token(user.id)
         refresh = issue_refresh_token()
         await self._refresh_tokens.create(
             user_id=user.id, token_hash=refresh.hash, expires_at=refresh.expires_at
@@ -94,7 +94,7 @@ class AuthService:
 
     async def refresh_session(self, raw_refresh_token: str) -> IssuedSession:
         # rotates the token: old one revoked, new one issued, so a reused cookie stops working
-        token_hash = hash_refresh_token(raw_refresh_token)
+        token_hash = hash_opaque_token(raw_refresh_token)
         existing = await self._refresh_tokens.get_valid_by_hash(token_hash)
         if existing is None:
             raise InvalidRefreshTokenError()
@@ -108,7 +108,7 @@ class AuthService:
 
     async def revoke_session(self, raw_refresh_token: str) -> None:
         # idempotent — logging out twice or with a stale cookie is just a no-op
-        await self._refresh_tokens.revoke_by_hash(hash_refresh_token(raw_refresh_token))
+        await self._refresh_tokens.revoke_by_hash(hash_opaque_token(raw_refresh_token))
         await self._session.commit()
 
     async def get_current_user(self, access_token: str) -> User:

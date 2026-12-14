@@ -46,7 +46,7 @@ export function VerifyEmailStatus({ token }: { token: string }) {
     return (
       <div className="flex flex-col gap-4">
         <Alert variant="error">{message ?? "This verification link is invalid or has expired."}</Alert>
-        <Link href="/dashboard">
+        <Link href="/dashboard" prefetch={false}>
           <Button variant="secondary">Go to dashboard</Button>
         </Link>
       </div>
@@ -56,7 +56,7 @@ export function VerifyEmailStatus({ token }: { token: string }) {
   return (
     <div className="flex flex-col gap-4">
       <Alert variant="success">Your email is verified.</Alert>
-      <Link href="/dashboard">
+      <Link href="/dashboard" prefetch={false}>
         <Button>Go to dashboard</Button>
       </Link>
     </div>

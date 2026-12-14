@@ -37,12 +37,11 @@ class AccessToken:
     expires_in_seconds: int
 
 
-def create_access_token(user_id: UUID, role: str) -> AccessToken:
+def create_access_token(user_id: UUID) -> AccessToken:
     now = datetime.now(UTC)
     expires_at = now + timedelta(seconds=_settings.access_token_expire_seconds)
     payload = {
         "sub": str(user_id),
-        "role": role,
         "iat": now,
         "exp": expires_at,
         "type": "access",
@@ -78,10 +77,6 @@ def issue_refresh_token() -> RefreshToken:
         expires_at=expires_at,
         expires_in_seconds=_settings.refresh_token_expire_seconds,
     )
-
-
-def hash_refresh_token(raw_token: str) -> str:
-    return hash_opaque_token(raw_token)
 
 
 # --- Opaque single-use tokens (password reset, email verification) --------

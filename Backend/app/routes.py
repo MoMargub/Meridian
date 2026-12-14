@@ -77,8 +77,9 @@ async def logout(
 
 
 @auth_router.post("/forgot-password", response_model=MessageResponse)
+@limiter.limit(_settings.login_rate_limit)
 async def forgot_password(
-    data: ForgotPasswordRequest, auth_service: AuthServiceDep
+    request: Request, data: ForgotPasswordRequest, auth_service: AuthServiceDep
 ) -> MessageResponse:
     await auth_service.request_password_reset(data.email)
     # same response whether the email exists or not, so this can't be used to enumerate accounts
@@ -86,15 +87,19 @@ async def forgot_password(
 
 
 @auth_router.post("/reset-password", response_model=MessageResponse)
+@limiter.limit(_settings.login_rate_limit)
 async def reset_password(
-    data: ResetPasswordRequest, auth_service: AuthServiceDep
+    request: Request, data: ResetPasswordRequest, auth_service: AuthServiceDep
 ) -> MessageResponse:
     await auth_service.reset_password(data.token, data.password)
     return MessageResponse(message="Password updated. Please sign in again.")
 
 
 @auth_router.post("/verify-email", response_model=MessageResponse)
-async def verify_email(data: VerifyEmailRequest, auth_service: AuthServiceDep) -> MessageResponse:
+@limiter.limit(_settings.login_rate_limit)
+async def verify_email(
+    request: Request, data: VerifyEmailRequest, auth_service: AuthServiceDep
+) -> MessageResponse:
     await auth_service.verify_email(data.token)
     return MessageResponse(message="Email verified.")
 

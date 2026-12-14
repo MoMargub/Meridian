@@ -50,7 +50,6 @@ export function UserMenu() {
     }
     clear();
     router.push("/login");
-    router.refresh();
   }
 
   if (!user) {
@@ -94,6 +93,7 @@ export function UserMenu() {
           </div>
           <Link
             href="/profile"
+            prefetch={false}
             role="menuitem"
             onClick={() => setOpen(false)}
             className="block px-3.5 py-2 text-sm text-slate-700 hover:bg-slate-50"
@@ -102,6 +102,7 @@ export function UserMenu() {
           </Link>
           <Link
             href="/dashboard"
+            prefetch={false}
             role="menuitem"
             onClick={() => setOpen(false)}
             className="block px-3.5 py-2 text-sm text-slate-700 hover:bg-slate-50"

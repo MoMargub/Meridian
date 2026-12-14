@@ -36,12 +36,13 @@ services:
     build:
       context: ./Frontend
       # a build arg because Next.js freezes the rewrite destination in at build time
+      # the /v1 here is the one place the API's version lives for every frontend call
       args:
-        API_BASE_URL: http://backend:8000
+        API_BASE_URL: http://backend:8000/v1
     restart: unless-stopped
     environment:
       # server-side only — Server Components and the rewrite proxy use this, the browser never does
-      API_BASE_URL: http://backend:8000
+      API_BASE_URL: http://backend:8000/v1
     ports:
       - "3000:3000"
     depends_on:

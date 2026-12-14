@@ -8,7 +8,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { registerSchema } from "@/lib/validation/auth";
 import type { RegisterFormValues } from "@/types/type";
 import { api } from "@/lib/api/api";
-import { ApiError } from "@/lib/api/interceptor";
+import { toErrorMessage } from "@/lib/api/interceptor";
 import { Input } from "@/components/ui/Input";
 import { PasswordInput } from "@/components/ui/PasswordInput";
 import { Button } from "@/components/ui/Button";
@@ -30,15 +30,7 @@ export function RegisterForm() {
       await api.register(values);
       router.push("/login?registered=1");
     } catch (err) {
-      if (err instanceof ApiError && err.status === 409) {
-        setFormError("An account with this email already exists.");
-      } else if (err instanceof ApiError && err.status === 422) {
-        setFormError(err.message || "Please check the details you entered.");
-      } else if (err instanceof ApiError) {
-        setFormError(err.message);
-      } else {
-        setFormError("Something went wrong. Please try again.");
-      }
+      setFormError(toErrorMessage(err, { 409: "An account with this email already exists." }));
     }
   }
 
@@ -76,7 +68,7 @@ export function RegisterForm() {
 
       <p className="text-center text-sm text-slate-500">
         Already have an account?{" "}
-        <Link href="/login" className="font-medium text-indigo-600 hover:text-indigo-700">
+        <Link href="/login" prefetch={false} className="font-medium text-indigo-600 hover:text-indigo-700">
           Sign in
         </Link>
       </p>

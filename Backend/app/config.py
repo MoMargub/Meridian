@@ -1,6 +1,10 @@
 from functools import lru_cache
+from typing import Self
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_INSECURE_DEFAULT_SECRET = "change-me-in-.env-this-default-is-not-safe-for-production"
 
 
 class Settings(BaseSettings):
@@ -10,7 +14,7 @@ class Settings(BaseSettings):
 
     database_url: str = "postgresql+asyncpg://postgres:postgres@localhost:5432/auth_db"
 
-    jwt_secret_key: str = "change-me-in-.env-this-default-is-not-safe-for-production"
+    jwt_secret_key: str = _INSECURE_DEFAULT_SECRET
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 15
     refresh_token_expire_days: int = 7
@@ -52,6 +56,24 @@ class Settings(BaseSettings):
     @property
     def email_verification_token_expire_seconds(self) -> int:
         return self.email_verification_token_expire_hours * 60 * 60
+
+    @model_validator(mode="after")
+    def _refuse_insecure_production_config(self) -> Self:
+        # ENV=production is opt-in, so local dev (the default) is never affected by this
+        if self.env != "production":
+            return self
+
+        if self.jwt_secret_key == _INSECURE_DEFAULT_SECRET:
+            raise ValueError(
+                "JWT_SECRET_KEY is still the insecure default while ENV=production. "
+                'Set a real secret: python -c "import secrets; print(secrets.token_urlsafe(64))"'
+            )
+        if not self.cookie_secure:
+            raise ValueError(
+                "COOKIE_SECURE must be true while ENV=production — otherwise session "
+                "cookies are sent over plain HTTP."
+            )
+        return self
 
 
 @lru_cache

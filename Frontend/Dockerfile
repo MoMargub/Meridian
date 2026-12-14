@@ -11,7 +11,7 @@ RUN corepack enable && corepack prepare pnpm@10.34.4 --activate
 COPY --from=deps /srv/node_modules ./node_modules
 COPY . .
 # rewrites() resolves and freezes this into routes-manifest.json at build time, not runtime
-ARG API_BASE_URL=http://localhost:8000
+ARG API_BASE_URL=http://localhost:8000/v1
 ENV API_BASE_URL=$API_BASE_URL
 RUN pnpm build
 

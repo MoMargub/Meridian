@@ -7,7 +7,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { forgotPasswordSchema } from "@/lib/validation/auth";
 import type { ForgotPasswordFormValues } from "@/types/type";
 import { api } from "@/lib/api/api";
-import { ApiError } from "@/lib/api/interceptor";
+import { toErrorMessage } from "@/lib/api/interceptor";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import { Alert } from "@/components/ui/Alert";
@@ -28,7 +28,7 @@ export function ForgotPasswordForm() {
       await api.forgotPassword(values);
       setSent(true);
     } catch (err) {
-      setFormError(err instanceof ApiError ? err.message : "Something went wrong. Please try again.");
+      setFormError(toErrorMessage(err));
     }
   }
 
@@ -60,7 +60,7 @@ export function ForgotPasswordForm() {
 
       <p className="text-center text-sm text-slate-500">
         Remembered it?{" "}
-        <Link href="/login" className="font-medium text-indigo-600 hover:text-indigo-700">
+        <Link href="/login" prefetch={false} className="font-medium text-indigo-600 hover:text-indigo-700">
           Back to sign in
         </Link>
       </p>

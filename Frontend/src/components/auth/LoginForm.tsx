@@ -8,7 +8,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { loginSchema } from "@/lib/validation/auth";
 import type { LoginFormValues } from "@/types/type";
 import { api } from "@/lib/api/api";
-import { ApiError } from "@/lib/api/interceptor";
+import { toErrorMessage } from "@/lib/api/interceptor";
 import { useAuthStore } from "@/store/auth-store";
 import { Input } from "@/components/ui/Input";
 import { PasswordInput } from "@/components/ui/PasswordInput";
@@ -39,13 +39,7 @@ export function LoginForm({
       setUser(user);
       router.push("/dashboard");
     } catch (err) {
-      if (err instanceof ApiError && err.status === 401) {
-        setFormError("Invalid email or password.");
-      } else if (err instanceof ApiError) {
-        setFormError(err.message);
-      } else {
-        setFormError("Something went wrong. Please try again.");
-      }
+      setFormError(toErrorMessage(err, { 401: "Invalid email or password." }));
     }
   }
 
@@ -77,6 +71,7 @@ export function LoginForm({
         />
         <Link
           href="/forgot-password"
+          prefetch={false}
           className="self-end text-sm font-medium text-indigo-600 hover:text-indigo-700"
         >
           Forgot password?
@@ -89,7 +84,7 @@ export function LoginForm({
 
       <p className="text-center text-sm text-slate-500">
         Don&apos;t have an account?{" "}
-        <Link href="/register" className="font-medium text-indigo-600 hover:text-indigo-700">
+        <Link href="/register" prefetch={false} className="font-medium text-indigo-600 hover:text-indigo-700">
           Create one
         </Link>
       </p>

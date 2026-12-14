@@ -95,22 +95,26 @@ class RefreshTokenRepository:
         await self._session.flush()
 
 
-class PasswordResetTokenRepository:
-    def __init__(self, session: AsyncSession) -> None:
+class SingleUseTokenRepository[TokenModel: (PasswordResetToken, EmailVerificationToken)]:
+    # PasswordResetToken and EmailVerificationToken are identical in shape
+    # (create once, validate while unused and unexpired, mark used) — one
+    # generic repository parameterized by model replaces two copy-pasted classes.
+    def __init__(self, session: AsyncSession, model: type[TokenModel]) -> None:
         self._session = session
+        self._model = model
 
     async def create(
         self, *, user_id: uuid.UUID, token_hash: str, expires_at: datetime
-    ) -> PasswordResetToken:
-        token = PasswordResetToken(user_id=user_id, token_hash=token_hash, expires_at=expires_at)
+    ) -> TokenModel:
+        token = self._model(user_id=user_id, token_hash=token_hash, expires_at=expires_at)
         self._session.add(token)
         await self._session.flush()
         await self._session.refresh(token)
         return token
 
-    async def get_valid_by_hash(self, token_hash: str) -> PasswordResetToken | None:
+    async def get_valid_by_hash(self, token_hash: str) -> TokenModel | None:
         result = await self._session.execute(
-            select(PasswordResetToken).where(PasswordResetToken.token_hash == token_hash)
+            select(self._model).where(self._model.token_hash == token_hash)
         )
         token = result.scalar_one_or_none()
         if token is None or token.used:
@@ -119,39 +123,7 @@ class PasswordResetTokenRepository:
             return None
         return token
 
-    async def mark_used(self, token: PasswordResetToken) -> None:
-        token.used = True
-        token.used_at = datetime.now(UTC)
-        await self._session.flush()
-
-
-class EmailVerificationTokenRepository:
-    def __init__(self, session: AsyncSession) -> None:
-        self._session = session
-
-    async def create(
-        self, *, user_id: uuid.UUID, token_hash: str, expires_at: datetime
-    ) -> EmailVerificationToken:
-        token = EmailVerificationToken(
-            user_id=user_id, token_hash=token_hash, expires_at=expires_at
-        )
-        self._session.add(token)
-        await self._session.flush()
-        await self._session.refresh(token)
-        return token
-
-    async def get_valid_by_hash(self, token_hash: str) -> EmailVerificationToken | None:
-        result = await self._session.execute(
-            select(EmailVerificationToken).where(EmailVerificationToken.token_hash == token_hash)
-        )
-        token = result.scalar_one_or_none()
-        if token is None or token.used:
-            return None
-        if _as_aware_utc(token.expires_at) < datetime.now(UTC):
-            return None
-        return token
-
-    async def mark_used(self, token: EmailVerificationToken) -> None:
+    async def mark_used(self, token: TokenModel) -> None:
         token.used = True
         token.used_at = datetime.now(UTC)
         await self._session.flush()

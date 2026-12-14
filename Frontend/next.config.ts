@@ -1,5 +1,5 @@
 import type { NextConfig } from "next";
-const backendUrl = process.env.API_BASE_URL ?? "http://localhost:8000";
+import { API_BASE_URL } from "./src/lib/env";
 
 const nextConfig: NextConfig = {
   output: "standalone",
@@ -20,7 +20,19 @@ const nextConfig: NextConfig = {
     return [
       {
         source: "/api/:path*",
-        destination: `${backendUrl}/:path*`,
+        destination: `${API_BASE_URL}/:path*`,
+      },
+    ];
+  },
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        ],
       },
     ];
   },

@@ -47,12 +47,12 @@ export default async function Home() {
       <header className="relative mx-auto flex w-full max-w-5xl items-center justify-between px-4 py-6 sm:px-6">
         <Logo />
         <div className="flex items-center gap-2">
-          <Link href="/login">
+          <Link href="/login" prefetch={false}>
             <Button variant="ghost" fullWidth={false} className="px-4">
               Sign in
             </Button>
           </Link>
-          <Link href="/register">
+          <Link href="/register" prefetch={false}>
             <Button fullWidth={false} className="px-4">
               Get started
             </Button>
@@ -62,13 +62,13 @@ export default async function Home() {
 
       <main className="relative mx-auto flex w-full max-w-3xl flex-1 flex-col items-center justify-center gap-10 px-4 py-20 text-center sm:px-6">
         <div className="animate-in flex flex-col gap-4">
-          <span className="mx-auto inline-flex w-fit items-center gap-1.5 rounded-full bg-gradient-to-r from-indigo-50 to-fuchsia-50 px-3 py-1 text-xs font-medium text-indigo-700">
+          <span className="mx-auto inline-flex w-fit items-center gap-1.5 rounded-full bg-linear-to-r from-indigo-50 to-fuchsia-50 px-3 py-1 text-xs font-medium text-indigo-700">
             <SparkIcon className="h-3.5 w-3.5" />
             Full-stack authentication, done properly
           </span>
           <h1 className="text-4xl font-semibold tracking-tight text-slate-900 sm:text-5xl">
             Auth that doesn&apos;t{" "}
-            <span className="bg-gradient-to-r from-indigo-600 via-violet-600 to-fuchsia-600 bg-clip-text text-transparent">
+            <span className="bg-linear-to-r from-indigo-600 via-violet-600 to-fuchsia-600 bg-clip-text text-transparent">
               cut corners
             </span>
           </h1>
@@ -79,12 +79,12 @@ export default async function Home() {
         </div>
 
         <div className="animate-in flex items-center gap-3" style={{ "--delay": "100ms" } as React.CSSProperties}>
-          <Link href="/register">
+          <Link href="/register" prefetch={false}>
             <Button fullWidth={false} className="px-6">
               Create an account
             </Button>
           </Link>
-          <Link href="/login">
+          <Link href="/login" prefetch={false}>
             <Button variant="secondary" fullWidth={false} className="px-6">
               Sign in
             </Button>

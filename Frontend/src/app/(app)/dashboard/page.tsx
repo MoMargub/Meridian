@@ -2,10 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getCurrentUserServer } from "@/lib/api/server";
 import { formatDate } from "@/lib/format";
+import { AccessTokenCountdown } from "@/components/auth/AccessTokenCountdown";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { IconBadge } from "@/components/ui/IconBadge";
-import { ShieldIcon, MailIcon, CalendarIcon, LockIcon, KeyIcon, SparkIcon } from "@/components/ui/icons";
+import { ShieldIcon, MailIcon, CalendarIcon, LockIcon, KeyIcon } from "@/components/ui/icons";
 
 export const metadata: Metadata = {
   title: "Dashboard · Meridian",
@@ -17,30 +18,34 @@ const stats = [
   { icon: CalendarIcon, tone: "emerald" as const, label: "Member since" },
 ];
 
-const sessionFacts = [
-  {
-    icon: LockIcon,
-    tone: "indigo" as const,
-    title: "Access token",
-    description: "Short-lived JWT, 15 minutes, sent as an httpOnly cookie.",
-  },
-  {
-    icon: KeyIcon,
-    tone: "fuchsia" as const,
-    title: "Refresh token",
-    description: "7-day token, stored server-side so it can be revoked on logout.",
-  },
-  {
-    icon: SparkIcon,
-    tone: "emerald" as const,
-    title: "Silent refresh",
-    description: "A 401 triggers one background refresh, then retries the request.",
-  },
-];
-
 export default async function DashboardPage() {
   // same cached call the (app) layout already made, so no extra round-trip here
   const user = await getCurrentUserServer();
+
+  const sessionFacts = [
+    {
+      icon: LockIcon,
+      tone: "indigo" as const,
+      title: "Access token",
+      description: "Short-lived JWT, 15 minutes, sent as an httpOnly cookie.",
+      value: <AccessTokenCountdown />,
+    },
+    {
+      icon: KeyIcon,
+      tone: "fuchsia" as const,
+      title: "Refresh token",
+      description: "7-day token, stored server-side so it can be revoked on logout.",
+      value: null,
+    },
+    {
+      icon: MailIcon,
+      tone: "amber" as const,
+      title: "Email verification",
+      description:
+        "After registration, user receives a verification link (can be mocked). Unverified accounts have limited access.",
+      value: null,
+    },
+  ];
   const statValues = [
     <Badge key="role" variant="accent" className="w-fit">
       {user?.role}
@@ -98,6 +103,7 @@ export default async function DashboardPage() {
                   <span className="text-sm font-medium text-slate-900">{fact.title}</span>
                   <span className="text-sm text-slate-500">{fact.description}</span>
                 </div>
+                {fact.value && <div className="ml-auto shrink-0 pl-3">{fact.value}</div>}
               </li>
             ))}
           </ul>
@@ -106,6 +112,7 @@ export default async function DashboardPage() {
 
       <Link
         href="/profile"
+        prefetch={false}
         className="animate-in group flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-all hover:-translate-y-0.5 hover:border-indigo-200 hover:bg-indigo-50/40 hover:shadow-md"
         style={{ "--delay": "320ms" } as React.CSSProperties}
       >

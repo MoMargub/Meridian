@@ -34,50 +34,63 @@ pnpm dev
 ```
 
 Open http://localhost:3000. The backend must be running and reachable at
-`API_BASE_URL` (default `http://localhost:8000`).
+`API_BASE_URL` (default `http://localhost:8000/v1`).
 
 ## Environment variables
 
 | Variable       | Used by                                   | Default                 |
 | -------------- | ------------------------------------------ | ------------------------ |
-| `API_BASE_URL` | `next.config.ts` rewrites, `lib/api/server.ts` | `http://localhost:8000` |
+| `API_BASE_URL` | `next.config.ts` rewrites, `lib/api/interceptor.ts`, `middleware.ts` | `http://localhost:8000/v1` |
 
 Only one variable is needed on the frontend: everything the browser calls
 goes through `/api/*`, which `next.config.ts` rewrites to the backend
 server-side, so the backend's cookies land on the frontend as first-party
-(no CORS, no cross-site cookie issues in local dev).
+(no CORS, no cross-site cookie issues in local dev). Note the `/v1` already
+in the default — see "API versioning" below for why it lives here instead
+of being hardcoded in every file that calls the backend.
 
 ## Expected backend contract
 
-The frontend is written against this API shape. Endpoints are called
-relative to `/api` from the browser (see `src/lib/api/auth.ts`).
+The frontend is written against this API shape (paths shown without the
+`/v1` prefix, since that prefix lives in `API_BASE_URL`, not in the code —
+see "API versioning"). Endpoints are called relative to `/api` from the
+browser (see `src/lib/api/api.ts`).
 
-| Method | Path                 | Body                               | Success                                    |
-| ------ | -------------------- | ----------------------------------- | ------------------------------------------- |
-| POST   | `/auth/register`     | `{ name, email, password }`         | `201` + user object                         |
-| POST   | `/auth/login`        | `{ email, password }`               | `200` + user object; sets session cookies   |
-| POST   | `/auth/refresh`      | —                                   | `200`; rotates the access token cookie      |
-| POST   | `/auth/logout`       | —                                   | `200`; clears cookies, revokes refresh token |
-| GET    | `/users/me`          | —                                   | `200` + `{ id, name, email, role, createdAt }` |
+| Method | Path                       | Body                               | Success                                    |
+| ------ | -------------------------- | ----------------------------------- | ------------------------------------------- |
+| POST   | `/auth/register`           | `{ name, email, password }`         | `201` + user object                         |
+| POST   | `/auth/login`              | `{ email, password }`               | `200` + user object; sets session cookies   |
+| POST   | `/auth/refresh`            | —                                   | `200`; rotates both session cookies         |
+| POST   | `/auth/logout`             | —                                   | `200`; clears cookies, revokes refresh token |
+| POST   | `/auth/forgot-password`    | `{ email }`                         | `200` always (doesn't leak whether the email exists) |
+| POST   | `/auth/reset-password`     | `{ token, password }`               | `200`; revokes every existing session for that user |
+| POST   | `/auth/verify-email`       | `{ token }`                         | `200`                                       |
+| GET    | `/users/me`                | —                                   | `200` + `{ id, name, email, role, emailVerified, createdAt }` |
+| GET    | `/admin/users`             | —                                   | `200` + every user, or `403` unless admin and email-verified |
 
 Assumptions baked into the frontend, so the backend should match them:
 
 - **Tokens travel as httpOnly, `SameSite=Lax` cookies** set by the backend
   on `/auth/login` and `/auth/refresh` — never read or stored by frontend
   JavaScript. This is why there's no "Authorization" header anywhere in
-  `lib/api/`.
-- **401 on any request triggers exactly one silent refresh**, then the
-  original request is retried once (`src/lib/api/client.ts`). A second 401
-  after that is treated as "not logged in."
+  `lib/api/`. The one cookie the frontend *does* read directly is
+  `access_token_expires_at` — just a timestamp, not a credential, used by
+  `AccessTokenCountdown` to drive the dashboard's live countdown.
+- **401 on any browser-side request triggers exactly one silent refresh**,
+  then the original request is retried once (`src/lib/api/interceptor.ts`).
+  A second 401 after that is treated as "not logged in."
 - **Error responses carry a `message` or `detail` string** that is safe to
   show the user directly (e.g. "Invalid email or password").
 - **Route protection is enforced server-side**, not just in the browser:
-  `src/app/(app)/layout.tsx` calls `/users/me` with the incoming request's
-  cookies on every request to a protected route and redirects to `/login`
-  if it doesn't return a user. There's no middleware/proxy file — the
-  layout guard was chosen over a `proxy.ts` because it already has to make
-  this exact backend call for the authenticated pages' content, and because
-  Next 16 explicitly discourages proxy/middleware except as a last resort.
+  `src/app/(app)/layout.tsx` calls `/users/me` with the incoming
+  request's cookies on every request to a protected route and redirects to
+  `/login` if it doesn't return a user. `src/middleware.ts` sits in front of
+  that: if the access-token cookie is gone (it auto-expires with the JWT)
+  but the refresh token is still valid, middleware silently refreshes the
+  session and feeds the new cookies into the current request — without it,
+  reloading a page after the access token expires would bounce a
+  still-logged-in user to `/login` for no reason, since the layout guard
+  alone has no way to retry.
 
 ## Key decisions
 
@@ -105,31 +118,64 @@ Assumptions baked into the frontend, so the backend should match them:
   `.next/routes-manifest.json` — a value only set at `docker run`/`docker
   compose up` time arrives after that's already baked in, so the backend's
   in-network address has to be known at build time instead.
+- **Baseline security headers are set once, in `next.config.ts`**
+  (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`), the same
+  way the backend sets them in its own middleware — so the page itself can't
+  be framed or content-sniffed regardless of which app actually served a
+  given response.
+- **API versioning lives in `API_BASE_URL`, not in code.** Every backend
+  call the frontend makes — the browser via the `/api` rewrite
+  (`next.config.ts`), Server Components (`lib/api/interceptor.ts`'s
+  `serverAxios`), and `middleware.ts`'s own `fetch` — reads this one env var
+  for the backend's address, and that address already includes `/v1`
+  (`http://backend:8000/v1` in `docker-compose.yml`). So every call site's
+  own code stays version-agnostic (`"/auth/login"`, never `"/v1/auth/login"`),
+  and bumping the version is a one-line env var change, not a find-and-replace
+  across the codebase. This only works cleanly while every endpoint shares
+  one version; see the Backend README's "API versioning" for what changes
+  the day one endpoint needs to move ahead of the rest.
+
+## Testing
+
+```bash
+pnpm test
+```
+
+Runs on [Vitest](https://vitest.dev). One file, `middleware.test.ts`, with
+3 tests covering the real auth scenario `middleware.ts` exists for: a valid
+access token passes through untouched (no needless refresh call), an
+expired access token with a still-valid refresh token gets silently
+refreshed with the new cookies forwarded to the current request, and a dead
+refresh token redirects to `/login` and clears the stale cookies.
 
 ## What's intentionally not here
 
-Per the brief, bonus features (password reset, role-based admin view, rate
-limiting, email verification) were left out in favor of a complete, clean
-core flow: register, login, silent refresh, logout, and two protected pages
-(dashboard, profile).
+A component-rendering test suite (no React Testing Library / jsdom) — the
+forms and pages are thin wrappers around logic that's tested directly
+instead, and that stack wasn't otherwise needed here.
 
 ## Project structure
 
 ```
 src/
   app/
-    (auth)/          # login, register — redirects away if already signed in
-    (app)/           # dashboard, profile — redirects to /login if signed out
+    (auth)/          # login, register, forgot/reset-password — redirects away if already signed in
+    (app)/           # dashboard, profile, admin/users — redirects to /login if signed out
+    verify-email/    # consumes the emailed verification token
   components/
-    auth/            # LoginForm, RegisterForm, AuthHydrator
+    auth/            # LoginForm, RegisterForm, ForgotPasswordForm, ResetPasswordForm,
+                     # VerifyEmailStatus, VerifyEmailBanner, AuthHydrator, AccessTokenCountdown
     layout/           # NavBar, NavLinks, UserMenu
-    ui/               # Button, Input, PasswordInput, Card, Alert, Badge, Logo
+    ui/               # Button, Input, PasswordInput, Card, Alert, Badge, IconBadge, Spinner, Logo, icons
   lib/
-    api/              # client.ts (browser fetch + refresh-on-401), server.ts
-                       # (Server Component fetch), auth.ts (typed endpoints)
+    env.ts            # API_BASE_URL's fallback, written once — next.config.ts,
+                      # middleware.ts and the server axios client all import it
+    api/              # interceptor.ts (browser axios + refresh-on-401), server.ts
+                      # (Server Component fetch), api.ts (typed endpoints)
     validation/       # Zod schemas shared by forms + types
   store/              # Zustand auth store
   types/              # type.ts — shared domain types (AuthUser, UserRole, LoginPayload, RegisterPayload)
+  middleware.ts        # silent session refresh on page load (see "Expected backend contract")
 ```
 
 Component-level prop types (e.g. `ButtonProps`, `InputProps`) stay colocated with

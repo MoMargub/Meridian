@@ -1,5 +1,6 @@
 import axios, { AxiosError, type AxiosRequestConfig } from "axios";
 import type { ApiErrorResponseBody } from "@/types/type";
+import { API_BASE_URL } from "@/lib/env";
 
 const axiosClient = axios.create({
   baseURL: "/api",
@@ -19,7 +20,14 @@ export class ApiError extends Error {
   }
 }
 
-// Concurrent 401s should trigger only one refresh call, not one per request.
+const FALLBACK_ERROR_MESSAGE = "Something went wrong. Please try again.";
+
+// this is the one place that now decides it, with optional per-status overrides.
+export function toErrorMessage(err: unknown, statusMessages?: Record<number, string>): string {
+  if (!(err instanceof ApiError)) return FALLBACK_ERROR_MESSAGE;
+  return statusMessages?.[err.status] ?? err.message;
+}
+
 let refreshPromise: Promise<boolean> | null = null;
 
 function refreshAccessToken(): Promise<boolean> {
@@ -49,7 +57,7 @@ axiosClient.interceptors.response.use(
     }
 
     const data = response?.data as ApiErrorResponseBody | undefined;
-    const message = data?.message || data?.detail || "Something went wrong. Please try again.";
+    const message = data?.message || data?.detail || FALLBACK_ERROR_MESSAGE;
     return Promise.reject(new ApiError(message, response?.status ?? 0, data));
   }
 );
@@ -72,10 +80,8 @@ export const http = {
     axiosClient.delete<T>(url, config).then((res) => res.data),
 };
 
-const serverBaseURL = process.env.API_BASE_URL ?? "http://localhost:8000";
-
 export const serverAxios = axios.create({
-  baseURL: serverBaseURL,
+  baseURL: API_BASE_URL,
   headers: { "Content-Type": "application/json" },
 });
 

@@ -18,13 +18,13 @@ async def _promote_to_admin(
 async def test_regular_user_cannot_list_users(
     client: AsyncClient, register_payload: dict
 ) -> None:
-    await client.post("/auth/register", json=register_payload)
+    await client.post("/v1/auth/register", json=register_payload)
     await client.post(
-        "/auth/login",
+        "/v1/auth/login",
         json={"email": register_payload["email"], "password": register_payload["password"]},
     )
 
-    response = await client.get("/admin/users")
+    response = await client.get("/v1/admin/users")
 
     assert response.status_code == 403
 
@@ -32,14 +32,14 @@ async def test_regular_user_cannot_list_users(
 async def test_unverified_admin_is_still_blocked(
     client: AsyncClient, register_payload: dict, session_factory: async_sessionmaker[AsyncSession]
 ) -> None:
-    await client.post("/auth/register", json=register_payload)
+    await client.post("/v1/auth/register", json=register_payload)
     await _promote_to_admin(session_factory, register_payload["email"], verified=False)
     await client.post(
-        "/auth/login",
+        "/v1/auth/login",
         json={"email": register_payload["email"], "password": register_payload["password"]},
     )
 
-    response = await client.get("/admin/users")
+    response = await client.get("/v1/admin/users")
 
     assert response.status_code == 403
 
@@ -47,17 +47,17 @@ async def test_unverified_admin_is_still_blocked(
 async def test_verified_admin_can_list_all_users(
     client: AsyncClient, register_payload: dict, session_factory: async_sessionmaker[AsyncSession]
 ) -> None:
-    await client.post("/auth/register", json=register_payload)
+    await client.post("/v1/auth/register", json=register_payload)
     await _promote_to_admin(session_factory, register_payload["email"], verified=True)
     await client.post(
-        "/auth/login",
+        "/v1/auth/login",
         json={"email": register_payload["email"], "password": register_payload["password"]},
     )
 
     other = {"name": "Other User", "email": "other@example.com", "password": "Sup3rSecret"}
-    await client.post("/auth/register", json=other)
+    await client.post("/v1/auth/register", json=other)
 
-    response = await client.get("/admin/users")
+    response = await client.get("/v1/admin/users")
 
     assert response.status_code == 200
     emails = {user["email"] for user in response.json()}
